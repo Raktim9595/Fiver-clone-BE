@@ -16,6 +16,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -78,32 +80,23 @@ public class SellerApplicationServiceIntegrationTest {
         assertEquals(newUser, result.getUser());
     }
 
-    @Test
-    @DisplayName("""
-            SellerApplicationService Integration Test,
-            When a valid dto is passed,
-            And DRAFT application already exists for the passed user,
-            Then it should throw error with proper error message
-            """)
-    public void startSellerApplication_error_of_application_already_exists() {
+    @ParameterizedTest
+    @EnumSource(
+            value = SellerApplicationStatus.class,
+            names = "WITHDRAWN",
+            mode = EnumSource.Mode.EXCLUDE
+    )
+    @DisplayName("Given an application that was not withdrawn, Then a new one cannot be started")
+    public void startSellerApplication_error_of_application_already_exists(SellerApplicationStatus status) {
+        application.setStatus(status);
 
-        ExceptionTestUtil.assertBusinessException(
-                HttpStatus.FORBIDDEN,
-                "APPLICATION_ALREADY_ACTIVE",
-                "There already exists the active application for the user to become the seller",
-                () -> sellerApplicationService.startSellerApplication(user.getId())
-        );
+        assertStartIsRejected();
     }
 
     @Test
-    @DisplayName("""
-            SellerApplicationService Integration Test,
-            When a valid dto is passed,
-            And found application has the status other than DRAFT
-            Then it should create the seller and return the respective entity
-            """)
+    @DisplayName("Given the only application was withdrawn, Then a new one can be started")
     public void startSellerApplication_startSellerApplication_no_error_on_withdrawn_application_found() {
-        sellerApplicationService.completeSellerApplication(application.getId(), user.getId());
+        application.setStatus(SellerApplicationStatus.WITHDRAWN);
 
         // Act
         SellerApplicationEntity result =
@@ -113,6 +106,31 @@ public class SellerApplicationServiceIntegrationTest {
         assertNotNull(result);
         assertNotEquals(result.getId(), application.getId());
         assertEquals(user, result.getUser());
+    }
+
+    @Test
+    @DisplayName("One withdrawn application does not cancel out an earlier rejected one")
+    public void startSellerApplication_error_when_any_application_is_not_withdrawn() {
+        // the user's first application was rejected
+        SellerApplicationEntity rejectedApplication = application;
+        rejectedApplication.setStatus(SellerApplicationStatus.REJECTED);
+
+        // the user's second application was withdrawn
+        SellerApplicationEntity withdrawnApplication =
+                sellerApplicationTestDataSeeder.addSellerApplication(user);
+        withdrawnApplication.setStatus(SellerApplicationStatus.WITHDRAWN);
+
+        // the rejected one must still stop the user from starting a third
+        assertStartIsRejected();
+    }
+
+    private void assertStartIsRejected() {
+        ExceptionTestUtil.assertBusinessException(
+                HttpStatus.FORBIDDEN,
+                "APPLICATION_ALREADY_ACTIVE",
+                "There already exists the active application for the user to become the seller",
+                () -> sellerApplicationService.startSellerApplication(user.getId())
+        );
     }
 
     @Test

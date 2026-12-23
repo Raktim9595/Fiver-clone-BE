@@ -5,7 +5,7 @@
                    https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <changeSet id="create-seller-application-skills-table" author="Raktim">
-        <createTable tableName="seller_applicaion_skills">
+        <createTable tableName="seller_application_skills">
             <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
                 <constraints primaryKey="true" nullable="false" />
             </column>
@@ -14,7 +14,8 @@
                         nullable="false"
                         referencedTableName="seller_applications"
                         referencedColumnNames="id"
-                        foreignKeyName="fk_seller_application_user"
+                        foreignKeyName="fk_seller_application_skills_application"
+                        deleteCascade="true"
                 />
             </column>
 
@@ -23,12 +24,25 @@
                         nullable="false"
                         referencedTableName="skills"
                         referencedColumnNames="id"
-                        foreignKeyName="fk_seller_applications_skills_consisting"
+                        foreignKeyName="fk_seller_application_skills_skill"
                 />
             </column>
 
             <column name="years_of_experience" type="int" />
-            <column name="proficiency_level" type="varchar(30)" />
+            <column name="proficiency_level" type="varchar(30)">
+                <constraints nullable="false" />
+            </column>
         </createTable>
+
+        <addUniqueConstraint
+                tableName="seller_application_skills"
+                columnNames="application_id, skill_id"
+                constraintName="uk_seller_application_skills"/>
+
+        <createIndex
+                tableName="seller_application_skills"
+                indexName="idx_seller_application_skills_skill_id">
+            <column name="skill_id"/>
+        </createIndex>
     </changeSet>
 </databaseChangeLog>

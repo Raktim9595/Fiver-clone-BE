@@ -4,6 +4,7 @@ import com.raktim.fiverclone.sellerApplication.security.ApplicationOwnerOrAdmin;
 import com.raktim.fiverclone.sellerApplication.security.ApplicationOwnerOnly;
 import com.raktim.fiverclone.sellerApplication.dto.*;
 import com.raktim.fiverclone.sellerApplication.model.SellerApplicationEntity;
+import com.raktim.fiverclone.sellerApplication.service.SellerSkillService;
 import com.raktim.fiverclone.sellerApplication.service.SellerCertificationService;
 import com.raktim.fiverclone.sellerApplication.service.SellerEducationService;
 import com.raktim.fiverclone.sellerApplication.service.SellerPortfolioService;
@@ -31,6 +32,7 @@ public class SellerApplicationController {
     private final SellerEducationService sellerEducationService;
     private final SellerPortfolioService sellerPortfolioService;
     private final SellerCertificationService sellerCertificationService;
+    private final SellerSkillService sellerSkillService;
 
     @PostMapping
     @Operation(summary = "Create a new seller", description = "Endpoint to add a new seller in the DRAFT state")
@@ -53,6 +55,19 @@ public class SellerApplicationController {
     ) {
         SellerApplicationEntity result = sellerApplicationService.findByIdOrThrow(id);
         return ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/{id}/seller-skill")
+    @ApplicationOwnerOnly
+    @Operation(
+            summary = "Add a skill to the seller application"
+    )
+    public ResponseEntity<SellerSkillResponseDto> addSellerSkill(
+            @PathVariable UUID id,
+            @Valid @RequestBody SellerSkillRequestDto dto
+    ) {
+        SellerSkillResponseDto result = sellerSkillService.create(id, dto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 
     @PostMapping("/{id}/seller-education")

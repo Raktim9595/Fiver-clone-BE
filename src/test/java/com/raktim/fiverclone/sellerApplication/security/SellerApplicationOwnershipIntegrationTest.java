@@ -132,6 +132,21 @@ public class SellerApplicationOwnershipIntegrationTest {
     }
 
     @Test
+    @DisplayName("POST skill: another user and an admin get 403")
+    void addSkill_onlyOwner() throws Exception {
+        String body = """
+                {"skillId": "%s", "proficiencyLevel": "PRO"}
+                """.formatted(UUID.randomUUID());
+
+        for (UserEntity caller : new UserEntity[]{stranger, admin}) {
+            mockMvc.perform(as(caller, post(BASE + "/" + application.getId() + "/seller-skill")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body)))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
     @DisplayName("PATCH submit: another user gets 403 and the owner gets 200")
     void submit_onlyOwner() throws Exception {
         mockMvc.perform(as(stranger, patch(BASE + "/" + application.getId() + "/submit")))

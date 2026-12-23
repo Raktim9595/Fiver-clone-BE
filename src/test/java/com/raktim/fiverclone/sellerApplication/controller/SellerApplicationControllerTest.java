@@ -5,9 +5,11 @@ import com.raktim.fiverclone.mocks.SellerApplicationTestData;
 import com.raktim.fiverclone.sellerApplication.dto.SellerCertificationRequestDto;
 import com.raktim.fiverclone.sellerApplication.dto.SellerEducationRequestDto;
 import com.raktim.fiverclone.sellerApplication.dto.SellerPortfolioRequestDto;
+import com.raktim.fiverclone.sellerApplication.dto.SellerSkillRequestDto;
 import com.raktim.fiverclone.sellerApplication.service.SellerCertificationService;
 import com.raktim.fiverclone.sellerApplication.service.SellerEducationService;
 import com.raktim.fiverclone.sellerApplication.service.SellerPortfolioService;
+import com.raktim.fiverclone.sellerApplication.service.SellerSkillService;
 import com.raktim.fiverclone.sellerApplication.service.sellerApplication.SellerApplicationService;
 import com.raktim.fiverclone.user.model.UserEntity;
 import com.raktim.fiverclone.user.model.UserPrincipal;
@@ -66,6 +68,9 @@ public class SellerApplicationControllerTest {
     @MockitoBean
     private SellerCertificationService sellerCertificationService;
 
+    @MockitoBean
+    private SellerSkillService sellerSkillService;
+
     // A plain @WebMvcTest does not register Spring Security's @AuthenticationPrincipal support,
     // so without this Spring would build an EMPTY UserPrincipal instead of using the logged-in one.
     // @EnableWebSecurity registers that support; the chain below keeps every request open so the
@@ -98,6 +103,40 @@ public class SellerApplicationControllerTest {
                 .andExpect(status().isCreated());
 
         verify(sellerApplicationService).startSellerApplication(userId);
+    }
+
+    @Test
+    @DisplayName("""
+            When called POST on /api/seller-application/{id}/seller-skill,
+            And there is no error,
+            Then it should invoke the respective method and return 201
+            """)
+    public void shouldExecuteAddSellerSkill() throws Exception  {
+        UUID applicationId = UUID.randomUUID();
+        SellerSkillRequestDto dto = SellerApplicationTestData
+                .validSellerSkillRequestDto()
+                .build();
+
+        mockMvc.perform(post("/api/seller-application/{applicationId}/seller-skill", applicationId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(dto))
+        ).andExpect(status().isCreated());
+
+        verify(sellerSkillService, times(1)).create(applicationId, dto);
+    }
+
+    @Test
+    @DisplayName("""
+            When called POST on /api/seller-application/{id}/seller-skill
+            without a skill or a proficiency level, Then it should return 400
+            """)
+    public void shouldRejectSellerSkillWithMissingFields() throws Exception  {
+        mockMvc.perform(post("/api/seller-application/{applicationId}/seller-skill", UUID.randomUUID())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}")
+        ).andExpect(status().isBadRequest());
+
+        verifyNoInteractions(sellerSkillService);
     }
 
     @Test
