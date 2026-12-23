@@ -56,6 +56,7 @@ public class SellerApplicationServiceImpl implements SellerApplicationService {
     }
 
     @Override
+    @Transactional
     public SellerApplicationEntity completeSellerApplication(UUID id, UUID userId) {
         log.info("Complete the seller application with id {}", id);
         SellerApplicationEntity sellerApplication = findByIdOrThrow(id);
