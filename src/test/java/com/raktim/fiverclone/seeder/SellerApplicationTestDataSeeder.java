@@ -1,9 +1,11 @@
 package com.raktim.fiverclone.seeder;
 
+import com.raktim.fiverclone.seeds.experienceLevel.ExperienceLevel;
 import com.raktim.fiverclone.seeds.skills.SkillEntity;
 import com.raktim.fiverclone.seeds.skills.SkillsRepo;
 import com.raktim.fiverclone.sellerApplication.enums.SellerApplicationStatus;
 import com.raktim.fiverclone.sellerApplication.model.SellerApplicationEntity;
+import com.raktim.fiverclone.sellerApplication.model.SellerApplicationSkillEntity;
 import com.raktim.fiverclone.sellerApplication.model.SellerApplicationStatusHistoryEntity;
 import com.raktim.fiverclone.sellerApplication.model.SellerPersonalProfileEntity;
 import com.raktim.fiverclone.sellerApplication.repo.SellerApplicationRepo;
@@ -15,7 +17,6 @@ import org.springframework.boot.test.context.TestComponent;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 @TestComponent
@@ -27,15 +28,13 @@ public class SellerApplicationTestDataSeeder {
     private final SellerPersonalProfileRepo sellerPersonalProfileRepo;
 
     public SellerApplicationEntity addSellerApplication(UserEntity user) {
-        List<SkillEntity> skills = skillsRepo.findAll();
-
         SellerApplicationEntity entity =
                 SellerApplicationEntity
                         .builder()
                         .user(user)
-                        .skills(Set.of(skills.getFirst(), skills.getLast()))
                         .submittedAt(Instant.now())
                         .build();
+        addSkills(entity);
 
         return  sellerApplicationRepo.save(entity);
     }
@@ -44,16 +43,27 @@ public class SellerApplicationTestDataSeeder {
             UserEntity user,
             SellerApplicationEntity.SellerApplicationEntityBuilder entityBuilder
     ) {
-        List<SkillEntity> skills = skillsRepo.findAll();
-
         SellerApplicationEntity entity =
                 entityBuilder
                         .user(user)
-                        .skills(Set.of(skills.getFirst(), skills.getLast()))
                         .submittedAt(Instant.now())
                         .build();
+        addSkills(entity);
 
         return  sellerApplicationRepo.save(entity);
+    }
+
+    private void addSkills(SellerApplicationEntity application) {
+        List<SkillEntity> skills = skillsRepo.findAll();
+        for (SkillEntity skill : List.of(skills.getFirst(), skills.getLast())) {
+            application.getSkills().add(
+                    SellerApplicationSkillEntity.builder()
+                            .application(application)
+                            .skill(skill)
+                            .proficiencyLevel(ExperienceLevel.INTERMEDIATE)
+                            .build()
+            );
+        }
     }
 
     public SellerApplicationStatusHistoryEntity addSellerApplicationStatusHistory

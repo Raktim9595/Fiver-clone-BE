@@ -1,6 +1,7 @@
 package com.raktim.fiverclone.sellerApplication.service;
 
 import com.raktim.fiverclone.language.model.LanguageEntity;
+import com.raktim.fiverclone.seeds.skills.SkillEntity;
 import com.raktim.fiverclone.sellerApplication.dto.*;
 import com.raktim.fiverclone.sellerApplication.model.*;
 import org.mapstruct.*;
@@ -14,6 +15,22 @@ public interface SellerApplicationMapper {
     @Mapping(target = "currentStatus", source = "newStatus")
     SellerApplicationHistoryResponseDto
         toSellerApplicationHistoryResponseDto(SellerApplicationStatusHistoryEntity entity);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "application", source = "applicationEntity")
+    @Mapping(target = "skill", source = "skill")
+    SellerApplicationSkillEntity toSellerApplicationSkillEntity(
+            SellerSkillRequestDto dto,
+            SellerApplicationEntity applicationEntity,
+            SkillEntity skill
+    );
+
+    @Mapping(target = "applicationId", source = "application.id")
+    @Mapping(target = "skillId", source = "skill.id")
+    @Mapping(target = "skill", source = "skill.skill")
+    SellerSkillResponseDto toSellerSkillResponseDto(
+            SellerApplicationSkillEntity entity
+    );
 
     @Mapping(target = "application", source = "applicationEntity")
     SellerEducationEntity toSellerEducationEntity(

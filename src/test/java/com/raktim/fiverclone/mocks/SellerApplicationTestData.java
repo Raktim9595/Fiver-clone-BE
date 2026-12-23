@@ -1,5 +1,6 @@
 package com.raktim.fiverclone.mocks;
 
+import com.raktim.fiverclone.sellerApplication.dto.SellerSkillRequestDto;
 import com.raktim.fiverclone.seeds.experienceLevel.ExperienceLevel;
 import com.raktim.fiverclone.sellerApplication.dto.*;
 import com.raktim.fiverclone.sellerApplication.enums.PortfolioLinkType;
@@ -60,5 +61,13 @@ public class SellerApplicationTestData {
                 .professionalLevel(ExperienceLevel.PRO)
                 .occupationId(UUID.fromString("eaec867b-eba1-418a-a1f5-cddb1dcb17a6"))
                 .yearsOfExperience(3);
+    }
+
+    public static SellerSkillRequestDto.SellerSkillRequestDtoBuilder
+        validSellerSkillRequestDto() {
+        return SellerSkillRequestDto.builder()
+                .skillId(UUID.randomUUID())
+                .proficiencyLevel(ExperienceLevel.INTERMEDIATE)
+                .yearsOfExperience(2);
     }
 }

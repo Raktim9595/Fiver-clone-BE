@@ -14,7 +14,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -73,10 +72,9 @@ public class SellerApplicationServiceImpl implements SellerApplicationService {
     }
 
     private void validateStartSellerApplication(UUID userId) {
-        List<SellerApplicationEntity> sellerApplicationEntities =
-                repo.findByUserIdAndStatus(userId,  SellerApplicationStatus.DRAFT);
-
-        if  (!sellerApplicationEntities.isEmpty()) {
+        // a new application is allowed only when every earlier one was withdrawn by the user
+        if (repo.existsByUserIdAndStatusNot(userId, SellerApplicationStatus.WITHDRAWN)) {
+            log.warn("User {} already has an application that is not withdrawn", userId);
             throw new BusinessException(
                     HttpStatus.FORBIDDEN,
                     "APPLICATION_ALREADY_ACTIVE",

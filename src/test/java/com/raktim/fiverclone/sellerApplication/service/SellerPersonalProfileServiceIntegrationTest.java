@@ -100,7 +100,7 @@ public class SellerPersonalProfileServiceIntegrationTest {
         ExceptionTestUtil.assertBusinessException(
                 HttpStatus.FORBIDDEN,
                 "EDITING_NOT_ALLOWED",
-                "This seller application can only be edited while it is in DRAFT status.",
+                "This seller application can only be edited while it is in DRAFT or CHANGES_REQUIRED status.",
                 () -> service.create(newApplication.getId(), dto)
         );
 

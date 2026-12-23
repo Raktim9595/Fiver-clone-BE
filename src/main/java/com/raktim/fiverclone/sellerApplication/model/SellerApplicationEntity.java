@@ -2,7 +2,6 @@ package com.raktim.fiverclone.sellerApplication.model;
 
 import com.raktim.fiverclone.common.entities.BaseEntity;
 import com.raktim.fiverclone.common.exceptions.BusinessException;
-import com.raktim.fiverclone.seeds.skills.SkillEntity;
 import com.raktim.fiverclone.sellerApplication.enums.SellerApplicationStatus;
 import com.raktim.fiverclone.sellerApplication.enums.SellerOnboardingSteps;
 import com.raktim.fiverclone.user.model.UserEntity;
@@ -69,20 +68,20 @@ public class SellerApplicationEntity extends BaseEntity {
     private SellerProfessionalProfileEntity professionalProfile;
 
     @Builder.Default
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-            name = "seller_application_skills",
-            joinColumns = @JoinColumn(name = "application_id"),
-            inverseJoinColumns = @JoinColumn(name = "skill_id")
+    @OneToMany(
+            mappedBy = "application",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
     )
-    private Set<SkillEntity> skills = new HashSet<>();
+    private Set<SellerApplicationSkillEntity> skills = new HashSet<>();
 
     public void ensureEditable() {
-        if (status != SellerApplicationStatus.DRAFT) {
+        if (status != SellerApplicationStatus.DRAFT
+                && status != SellerApplicationStatus.CHANGES_REQUIRED) {
             throw new BusinessException(
                     HttpStatus.FORBIDDEN,
                     "EDITING_NOT_ALLOWED",
-                    "This seller application can only be edited while it is in DRAFT status."
+                    "This seller application can only be edited while it is in DRAFT or CHANGES_REQUIRED status."
             );
         }
     }
