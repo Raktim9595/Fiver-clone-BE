@@ -5,6 +5,7 @@ import com.raktim.fiverclone.common.exceptions.BusinessException;
 import com.raktim.fiverclone.sellerApplication.enums.SellerApplicationStatus;
 import com.raktim.fiverclone.sellerApplication.enums.SellerOnboardingSteps;
 import com.raktim.fiverclone.user.model.UserEntity;
+import com.raktim.fiverclone.user.model.UserRole;
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.http.HttpStatus;
@@ -74,6 +75,55 @@ public class SellerApplicationEntity extends BaseEntity {
             orphanRemoval = true
     )
     private Set<SellerApplicationSkillEntity> skills = new HashSet<>();
+
+    public void startReview(UserEntity admin) {
+        changeStatusByAdmin(admin, SellerApplicationStatus.SUBMITTED, SellerApplicationStatus.UNDER_REVIEW);
+        reviewStartedAt = Instant.now();
+    }
+
+    public void approve(UserEntity admin) {
+        changeStatusByAdmin(admin, SellerApplicationStatus.UNDER_REVIEW, SellerApplicationStatus.APPROVED);
+        approvedAt = Instant.now();
+    }
+
+    public void requestChanges(UserEntity admin) {
+        changeStatusByAdmin(admin, SellerApplicationStatus.UNDER_REVIEW, SellerApplicationStatus.CHANGES_REQUIRED);
+    }
+
+    public void reject(UserEntity admin) {
+        changeStatusByAdmin(admin, SellerApplicationStatus.UNDER_REVIEW, SellerApplicationStatus.REJECTED);
+        rejectedAt = Instant.now();
+    }
+
+    // checked here as well as on the controller, so no other caller can skip it
+    private void changeStatusByAdmin(
+            UserEntity admin,
+            SellerApplicationStatus from,
+            SellerApplicationStatus to
+    ) {
+        if (admin.getRole() == null || admin.getRole().getName() != UserRole.ADMIN) {
+            throw new BusinessException(
+                    HttpStatus.FORBIDDEN,
+                    "NOT_AUTHORIZED_FOR_STATUS_CHANGE",
+                    "You are not authorized to change the application to %s.".formatted(to)
+            );
+        }
+        if (admin.getId().equals(user.getId())) {
+            throw new BusinessException(
+                    HttpStatus.FORBIDDEN,
+                    "SELF_REVIEW_NOT_ALLOWED",
+                    "You cannot review your own application. Another admin has to review it."
+            );
+        }
+        if (status != from) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "INVALID_STATUS_TRANSITION",
+                    "Application status cannot be changed from %s to %s.".formatted(status, to)
+            );
+        }
+        status = to;
+    }
 
     public void ensureEditable() {
         if (status != SellerApplicationStatus.DRAFT
