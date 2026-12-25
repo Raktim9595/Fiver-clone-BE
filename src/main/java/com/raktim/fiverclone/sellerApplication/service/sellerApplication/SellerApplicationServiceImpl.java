@@ -1,11 +1,13 @@
 package com.raktim.fiverclone.sellerApplication.service.sellerApplication;
 
 import com.raktim.fiverclone.common.exceptions.BusinessException;
+import com.raktim.fiverclone.sellerApplication.dto.SellerApplicationWithdrawResponseDto;
 import com.raktim.fiverclone.sellerApplication.enums.SellerApplicationStatus;
 import com.raktim.fiverclone.sellerApplication.model.SellerApplicationEntity;
 import com.raktim.fiverclone.sellerApplication.model.SellerApplicationStatusHistoryEntity;
 import com.raktim.fiverclone.sellerApplication.repo.SellerApplicationRepo;
 import com.raktim.fiverclone.sellerApplication.repo.SellerApplicationStatusHistoryRepo;
+import com.raktim.fiverclone.sellerApplication.service.SellerApplicationMapper;
 import com.raktim.fiverclone.user.model.UserEntity;
 import com.raktim.fiverclone.user.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +26,7 @@ public class SellerApplicationServiceImpl implements SellerApplicationService {
     private final SellerApplicationRepo repo;
     private final UserService userService;
     private final SellerApplicationStatusHistoryRepo historyRepo;
+    private final SellerApplicationMapper mapper;
 
     private final static Logger log = LoggerFactory.getLogger(SellerApplicationServiceImpl.class);
 
@@ -72,19 +75,43 @@ public class SellerApplicationServiceImpl implements SellerApplicationService {
         sellerApplication.setStatus(SellerApplicationStatus.SUBMITTED);
         sellerApplication.setSubmittedAt(Instant.now());
 
-        // same transaction as the status change, so both are saved or neither is
+        recordApplicantChange(sellerApplication, previousStatus, null);
+
+        return sellerApplication;
+    }
+
+    @Override
+    @Transactional
+    public SellerApplicationWithdrawResponseDto withdrawSellerApplication(UUID id, UUID userId, String reason) {
+        log.info("User {} is withdrawing applicationId={}", userId, id);
+        SellerApplicationEntity sellerApplication = findByIdOrThrow(id);
+
+        sellerApplication.validateUser(userId);
+        SellerApplicationStatus previousStatus = sellerApplication.getStatus();
+        sellerApplication.withdraw();
+
+        recordApplicantChange(sellerApplication, previousStatus, reason);
+
+        return mapper.toSellerApplicationWithdrawResponseDto(sellerApplication, reason);
+    }
+
+    // runs in the caller's transaction, so the status change and its history row are saved together
+    private void recordApplicantChange(
+            SellerApplicationEntity application,
+            SellerApplicationStatus previousStatus,
+            String reason
+    ) {
         historyRepo.save(SellerApplicationStatusHistoryEntity.builder()
-                .application(sellerApplication)
+                .application(application)
                 .previousStatus(previousStatus)
-                .newStatus(sellerApplication.getStatus())
+                .newStatus(application.getStatus())
                 // validateUser has confirmed that the caller is the applicant
-                .changedBy(sellerApplication.getUser())
+                .changedBy(application.getUser())
+                .reason(reason)
                 .build());
 
         log.info("User {} changed applicationId={} from {} to {}",
-                userId, id, previousStatus, sellerApplication.getStatus());
-
-        return sellerApplication;
+                application.getUser().getId(), application.getId(), previousStatus, application.getStatus());
     }
 
     private void validateStartSellerApplication(UUID userId) {

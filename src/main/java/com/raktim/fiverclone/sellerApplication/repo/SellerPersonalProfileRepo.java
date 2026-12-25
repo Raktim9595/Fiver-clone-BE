@@ -8,4 +8,5 @@ import java.util.UUID;
 
 @Repository
 public interface SellerPersonalProfileRepo extends JpaRepository<SellerPersonalProfileEntity, UUID> {
+    boolean existsByApplicationId(UUID applicationId);
 }

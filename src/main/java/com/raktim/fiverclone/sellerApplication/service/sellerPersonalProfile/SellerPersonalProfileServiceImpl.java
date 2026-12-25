@@ -4,10 +4,10 @@ import com.raktim.fiverclone.common.utils.EntityReferenceResolver;
 import com.raktim.fiverclone.language.model.LanguageEntity;
 import com.raktim.fiverclone.sellerApplication.dto.SellerPersonalProfileRequestDto;
 import com.raktim.fiverclone.sellerApplication.dto.SellerPersonalProfileResponseDto;
-import com.raktim.fiverclone.sellerApplication.enums.SellerOnboardingSteps;
 import com.raktim.fiverclone.sellerApplication.model.SellerApplicationEntity;
 import com.raktim.fiverclone.sellerApplication.model.SellerPersonalProfileEntity;
 import com.raktim.fiverclone.sellerApplication.repo.SellerPersonalProfileRepo;
+import com.raktim.fiverclone.sellerApplication.repo.SellerProfessionalProfileRepo;
 import com.raktim.fiverclone.sellerApplication.service.SellerApplicationMapper;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class SellerPersonalProfileServiceImpl implements SellerPersonalProfileService {
     private final SellerPersonalProfileRepo repo;
+    private final SellerProfessionalProfileRepo professionalProfileRepo;
     private final EntityReferenceResolver entityReferenceResolver;
     private final SellerApplicationMapper mapper;
 
@@ -39,8 +40,7 @@ public class SellerPersonalProfileServiceImpl implements SellerPersonalProfileSe
         );
 
         application.ensureEditable();
-        application.setCurrentStep(SellerOnboardingSteps.PROFESSIONAL_PROFILE);
-        application.setCompletionPercentage(50);
+        application.trackProgress(true, professionalProfileRepo.existsByApplicationId(applicationId));
 
         SellerPersonalProfileEntity sellerPersonalProfileEntity = mapper.toSellerPersonalProfileEntity(
                 dto,
@@ -65,7 +65,7 @@ public class SellerPersonalProfileServiceImpl implements SellerPersonalProfileSe
                 entityReferenceResolver.getRequired(SellerPersonalProfileEntity.class, id);
 
         // validation before the entity can be updated or not
-        foundApplication.ensureEditableDuringReview();
+        foundApplication.ensureEditable();
         foundPersonalProfileEntity.ensureBelongsTo(applicationId);
         // validation steps ended here
 

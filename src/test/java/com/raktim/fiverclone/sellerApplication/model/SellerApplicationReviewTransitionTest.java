@@ -17,6 +17,8 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
+import com.raktim.fiverclone.sellerApplication.enums.SellerOnboardingSteps;
+
 import static com.raktim.fiverclone.sellerApplication.enums.SellerApplicationStatus.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -47,7 +49,8 @@ class SellerApplicationReviewTransitionTest {
     }
 
     private static SellerApplicationEntity application(UserEntity applicant, SellerApplicationStatus status) {
-        return SellerApplicationEntity.builder().user(applicant).status(status).build();
+        return SellerApplicationEntity.builder().user(applicant).status(status)
+                .currentStep(SellerOnboardingSteps.REVIEW).build();
     }
 
     static Stream<Arguments> forbiddenMoves() {
@@ -69,6 +72,11 @@ class SellerApplicationReviewTransitionTest {
         assertEquals(action == Action.START_REVIEW, application.getReviewStartedAt() != null);
         assertEquals(action == Action.APPROVE, application.getApprovedAt() != null);
         assertEquals(action == Action.REJECT, application.getRejectedAt() != null);
+        // only a final decision ends the onboarding
+        boolean closed = action == Action.APPROVE || action == Action.REJECT;
+        assertEquals(closed ? SellerOnboardingSteps.ONBOARDING_COMPLETE : SellerOnboardingSteps.REVIEW,
+                application.getCurrentStep());
+        assertEquals(closed ? SellerOnboardingSteps.REVIEW : null, application.getStepBeforeClose());
     }
 
     @ParameterizedTest

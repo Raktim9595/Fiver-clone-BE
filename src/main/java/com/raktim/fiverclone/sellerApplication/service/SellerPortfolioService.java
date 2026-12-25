@@ -32,6 +32,7 @@ public class SellerPortfolioService {
         log.info("Creating seller portfolio details {} for application {}", dto, applicationId);
 
         SellerApplicationEntity application = getApplication(applicationId);
+        application.ensureEditable();
 
         SellerPortfolioEntity newSellerPortfolio =
                 mapper.toSellerPortfolioEntity(dto, application);
@@ -80,7 +81,7 @@ public class SellerPortfolioService {
                 .getRequired(SellerPortfolioEntity.class, portfolioId);
 
         // validations
-        application.ensureEditableDuringReview();
+        application.ensureEditable();
         foundPortfolioEntity.ensureBelongsTo(applicationId);
 
         return new ValidationResult(foundPortfolioEntity, application);

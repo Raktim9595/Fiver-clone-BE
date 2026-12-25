@@ -7,7 +7,6 @@ import com.raktim.fiverclone.seeder.UserTestDataSeeder;
 import com.raktim.fiverclone.sellerApplication.dto.SellerPortfolioRequestDto;
 import com.raktim.fiverclone.sellerApplication.dto.SellerPortfolioResponseDto;
 import com.raktim.fiverclone.sellerApplication.enums.PortfolioLinkType;
-import com.raktim.fiverclone.sellerApplication.enums.SellerOnboardingSteps;
 import com.raktim.fiverclone.sellerApplication.model.SellerApplicationEntity;
 import com.raktim.fiverclone.sellerApplication.model.SellerPortfolioEntity;
 import com.raktim.fiverclone.user.model.UserEntity;
@@ -73,7 +72,6 @@ public class SellerPortfolioServiceIntegrationTest {
     public void shouldUpdateSellerPortfolio() {
         SellerPortfolioResponseDto createResult = service.create(application.getId(), dto);
 
-        application.setCurrentStep(SellerOnboardingSteps.REVIEW);
 
         SellerPortfolioRequestDto updateDto = SellerApplicationTestData
                 .validSellerPortfolioRequestDto()
@@ -100,7 +98,6 @@ public class SellerPortfolioServiceIntegrationTest {
     public void shouldThrowErrorOnUpdateIfProfileBelongToDifferentApplication() {
         SellerPortfolioResponseDto createResult = service.create(application.getId(), dto);
         SellerApplicationEntity newApplication = sellerApplicationTestDataSeeder.addSellerApplication(user);
-        newApplication.setCurrentStep(SellerOnboardingSteps.REVIEW);
 
         SellerPortfolioRequestDto updateDto = SellerApplicationTestData
                 .validSellerPortfolioRequestDto()
@@ -125,7 +122,6 @@ public class SellerPortfolioServiceIntegrationTest {
             """)
     public void shouldDeleteSellerPortfolio() {
         SellerPortfolioResponseDto createResult = service.create(application.getId(), dto);
-        application.setCurrentStep(SellerOnboardingSteps.REVIEW);
         String deleteResult = service.delete(createResult.id(), application.getId());
 
         assertThat(deleteResult).isNotNull();

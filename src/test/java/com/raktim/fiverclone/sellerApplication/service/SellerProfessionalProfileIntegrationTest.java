@@ -6,7 +6,11 @@ import com.raktim.fiverclone.seeder.SellerApplicationTestDataSeeder;
 import com.raktim.fiverclone.seeder.UserTestDataSeeder;
 import com.raktim.fiverclone.sellerApplication.dto.SellerProfessionalProfileRequestDto;
 import com.raktim.fiverclone.sellerApplication.dto.SellerProfessionalProfileResponseDto;
+import com.raktim.fiverclone.language.model.LanguageEntity;
 import com.raktim.fiverclone.sellerApplication.enums.SellerOnboardingSteps;
+import com.raktim.fiverclone.sellerApplication.service.sellerPersonalProfile.SellerPersonalProfileService;
+import java.util.List;
+import java.util.Set;
 import com.raktim.fiverclone.sellerApplication.model.SellerApplicationEntity;
 import com.raktim.fiverclone.user.model.UserEntity;
 import com.raktim.fiverclone.utils.ExceptionTestUtil;
@@ -39,6 +43,9 @@ public class SellerProfessionalProfileIntegrationTest {
     @Autowired
     private SellerProfessionalProfileService service;
 
+    @Autowired
+    private SellerPersonalProfileService personalProfileService;
+
     private UserEntity user;
     private SellerProfessionalProfileRequestDto dto;
     private SellerApplicationEntity application;
@@ -61,6 +68,8 @@ public class SellerProfessionalProfileIntegrationTest {
             Then it should successfully create the professional profile of seller and update the application state
             """)
     public void shouldCreateSellerProfessionalProfile() {
+        createPersonalProfile();
+
         SellerProfessionalProfileResponseDto result = service.createProfessionalProfile(
                 application.getId(),
                 dto
@@ -78,28 +87,39 @@ public class SellerProfessionalProfileIntegrationTest {
     }
 
     @Test
-    @DisplayName("""
-            Given method createProfessionalProfile, When called,
-            And there is error since application personal profile is not updated,
-            """)
-    public void shouldThrowForbiddenException() {
-        SellerApplicationEntity newApplication = sellerApplicationTestDataSeeder.addSellerApplication(
-                user
+    @DisplayName("The step and percentage follow which profiles exist, in whichever order they are created")
+    public void progressFollowsTheProfilesThatExist() {
+        service.createProfessionalProfile(application.getId(), dto);
+
+        // the personal profile is still missing
+        assertSame(SellerOnboardingSteps.PERSONAL_PROFILE, application.getCurrentStep());
+        assertSame(50, application.getCompletionPercentage());
+
+        createPersonalProfile();
+
+        assertSame(SellerOnboardingSteps.REVIEW, application.getCurrentStep());
+        assertSame(100, application.getCompletionPercentage());
+    }
+
+    private void createPersonalProfile() {
+        List<LanguageEntity> languages = userTestDataSeeder.findAllLanguages();
+        personalProfileService.create(
+                application.getId(),
+                SellerApplicationTestData.validSellerPersonalProfileRequestDto()
+                        .languages(Set.of(languages.getFirst().getId()))
+                        .build()
         );
+    }
 
-        ExceptionTestUtil.assertBusinessException(
-                HttpStatus.FORBIDDEN,
-                "INVALID_ONBOARDING_STEP",
-                "This action can be performed only when professional profile is active.",
-                () -> service.createProfessionalProfile(newApplication.getId(), dto)
-        );
+    @Test
+    @DisplayName("The onboarding step does not stop the professional profile from being created")
+    public void shouldCreateProfessionalProfileAtAnyStep() {
+        SellerApplicationEntity newApplication = sellerApplicationTestDataSeeder.addSellerApplication(user);
 
-        SellerApplicationEntity foundApplication = sellerApplicationTestDataSeeder
-                .getApplication(newApplication.getId());
+        SellerProfessionalProfileResponseDto result =
+                service.createProfessionalProfile(newApplication.getId(), dto);
 
-        assertThat(foundApplication).isNotNull();
-        assertSame(SellerOnboardingSteps.PERSONAL_PROFILE, foundApplication.getCurrentStep());
-        assertSame(0, foundApplication.getCompletionPercentage());
+        assertThat(result.applicationId()).isEqualTo(newApplication.getId());
     }
 
     @Test
@@ -112,8 +132,6 @@ public class SellerProfessionalProfileIntegrationTest {
         SellerProfessionalProfileResponseDto createResult =
                 service.createProfessionalProfile(application.getId(), dto);
 
-        // set this to review again otherwise it fails
-        application.setCurrentStep(SellerOnboardingSteps.REVIEW);
 
         SellerProfessionalProfileRequestDto updatedDto = SellerApplicationTestData
                 .validSellerProfessionalProfileRequestDto()
@@ -142,7 +160,6 @@ public class SellerProfessionalProfileIntegrationTest {
         SellerProfessionalProfileResponseDto createResult = service
                 .createProfessionalProfile(application.getId(), dto);
 
-        newApplication.setCurrentStep(SellerOnboardingSteps.REVIEW);
         SellerProfessionalProfileRequestDto updatedDto = SellerApplicationTestData
                 .validSellerProfessionalProfileRequestDto()
                 .yearsOfExperience(10)

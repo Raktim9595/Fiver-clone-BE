@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="add-step-before-close-to-seller-applications" author="Raktim">
+        <addColumn tableName="seller_applications">
+            <column name="step_before_close" type="varchar(40)"/>
+        </addColumn>
+    </changeSet>
+
+    <!-- applications closed before the step was moved to ONBOARDING_COMPLETE on closing -->
+    <changeSet id="complete-onboarding-of-closed-seller-applications" author="Raktim">
+        <sql>
+            UPDATE seller_applications
+            SET step_before_close = current_step,
+                current_step = 'ONBOARDING_COMPLETE'
+            WHERE status IN ('APPROVED', 'REJECTED', 'WITHDRAWN')
+              AND current_step &lt;&gt; 'ONBOARDING_COMPLETE'
+        </sql>
+    </changeSet>
+</databaseChangeLog>
