@@ -121,8 +121,6 @@ public class SellerPersonalProfileServiceIntegrationTest {
     public void shouldUpdateSellerPersonalProfile() {
         SellerPersonalProfileResponseDto createResult = service.create(application.getId(), dto);
 
-        // set this to review again otherwise it fails
-        application.setCurrentStep(SellerOnboardingSteps.REVIEW);
 
         SellerPersonalProfileRequestDto updatedDto =
                 SellerApplicationTestData
@@ -153,34 +151,6 @@ public class SellerPersonalProfileServiceIntegrationTest {
     @Test
     @DisplayName("""
             Given method update, when called,
-            And it throws exception because the application currentStep is not in REVIEW,
-            Then it should throw proper error message and error code
-            """)
-    public void shouldThrowErrorOnUpdate() {
-        SellerPersonalProfileResponseDto createResult = service.create(application.getId(), dto);
-        SellerPersonalProfileRequestDto updatedDto =
-                SellerApplicationTestData
-                        .validSellerPersonalProfileRequestDto()
-                        .displayName("updated name")
-                        .description("updated description")
-                        .languages(Set.of(
-                                languages.getFirst().getId(),
-                                languages.getLast().getId(),
-                                UUID.fromString("698ae069-a136-4c88-9dd9-2dbdf0b6babd")
-                        ))
-                        .build();
-
-        ExceptionTestUtil.assertBusinessException(
-                HttpStatus.FORBIDDEN,
-                "INVALID_STEP_FOR_EDIT",
-                "This action can be performed only when the application current step is in REVIEW.",
-                () -> service.update(application.getId(), createResult.id(), updatedDto)
-        );
-    }
-
-    @Test
-    @DisplayName("""
-            Given method update, when called,
             And it throws exception because the profile belongs to different application,
             Then it should throw proper error message and error code
             """)
@@ -189,7 +159,6 @@ public class SellerPersonalProfileServiceIntegrationTest {
 
         SellerPersonalProfileResponseDto createResult = service.create(application.getId(), dto);
 
-        newApplication.setCurrentStep(SellerOnboardingSteps.REVIEW);
         SellerPersonalProfileRequestDto updatedDto =
                 SellerApplicationTestData
                         .validSellerPersonalProfileRequestDto()

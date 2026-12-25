@@ -23,6 +23,11 @@ import java.util.UUID;
 @EqualsAndHashCode(callSuper = true)
 @Table(name = "seller_applications")
 public class SellerApplicationEntity extends BaseEntity {
+    // two changes to the same application at once: the one that saves second is refused
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private UserEntity user;
@@ -37,6 +42,11 @@ public class SellerApplicationEntity extends BaseEntity {
     @Column(name = "current_step", nullable = false, length = 40)
     private SellerOnboardingSteps currentStep =
             SellerOnboardingSteps.PERSONAL_PROFILE;
+
+    // where the applicant was when the application was closed, kept for reporting
+    @Enumerated(EnumType.STRING)
+    @Column(name = "step_before_close", length = 40)
+    private SellerOnboardingSteps stepBeforeClose;
 
     @Builder.Default
     @Column(name = "completion_percentage")
@@ -76,6 +86,21 @@ public class SellerApplicationEntity extends BaseEntity {
     )
     private Set<SellerApplicationSkillEntity> skills = new HashSet<>();
 
+    public void withdraw() {
+        if (status == SellerApplicationStatus.APPROVED
+                || status == SellerApplicationStatus.REJECTED
+                || status == SellerApplicationStatus.WITHDRAWN) {
+            throw new BusinessException(
+                    HttpStatus.CONFLICT,
+                    "INVALID_STATUS_TRANSITION",
+                    "Application status cannot be changed from %s to %s."
+                            .formatted(status, SellerApplicationStatus.WITHDRAWN)
+            );
+        }
+        this.setStatus(SellerApplicationStatus.WITHDRAWN);
+        completeOnboarding();
+    }
+
     public void startReview(UserEntity admin) {
         changeStatusByAdmin(admin, SellerApplicationStatus.SUBMITTED, SellerApplicationStatus.UNDER_REVIEW);
         reviewStartedAt = Instant.now();
@@ -84,6 +109,7 @@ public class SellerApplicationEntity extends BaseEntity {
     public void approve(UserEntity admin) {
         changeStatusByAdmin(admin, SellerApplicationStatus.UNDER_REVIEW, SellerApplicationStatus.APPROVED);
         approvedAt = Instant.now();
+        completeOnboarding();
     }
 
     public void requestChanges(UserEntity admin) {
@@ -93,6 +119,26 @@ public class SellerApplicationEntity extends BaseEntity {
     public void reject(UserEntity admin) {
         changeStatusByAdmin(admin, SellerApplicationStatus.UNDER_REVIEW, SellerApplicationStatus.REJECTED);
         rejectedAt = Instant.now();
+        completeOnboarding();
+    }
+
+    // derived from what exists, so the order the profiles are created in does not matter
+    public void trackProgress(boolean hasPersonalProfile, boolean hasProfessionalProfile) {
+        completionPercentage = (hasPersonalProfile ? 50 : 0) + (hasProfessionalProfile ? 50 : 0);
+
+        if (!hasPersonalProfile) {
+            currentStep = SellerOnboardingSteps.PERSONAL_PROFILE;
+        } else if (!hasProfessionalProfile) {
+            currentStep = SellerOnboardingSteps.PROFESSIONAL_PROFILE;
+        } else {
+            currentStep = SellerOnboardingSteps.REVIEW;
+        }
+    }
+
+    // the step only tracks how far the applicant got; it never decides what may be changed
+    private void completeOnboarding() {
+        stepBeforeClose = currentStep;
+        currentStep = SellerOnboardingSteps.ONBOARDING_COMPLETE;
     }
 
     // checked here as well as on the controller, so no other caller can skip it
@@ -132,28 +178,6 @@ public class SellerApplicationEntity extends BaseEntity {
                     HttpStatus.FORBIDDEN,
                     "EDITING_NOT_ALLOWED",
                     "This seller application can only be edited while it is in DRAFT or CHANGES_REQUIRED status."
-            );
-        }
-    }
-
-    public void ensureEditableForProfessionalProfile() {
-        ensureEditable();
-        if (currentStep != SellerOnboardingSteps.PROFESSIONAL_PROFILE) {
-            throw new BusinessException(
-                    HttpStatus.FORBIDDEN,
-                    "INVALID_ONBOARDING_STEP",
-                    "This action can be performed only when professional profile is active."
-            );
-        }
-    }
-
-    public void ensureEditableDuringReview() {
-        ensureEditable();
-        if (currentStep != SellerOnboardingSteps.REVIEW) {
-            throw new BusinessException(
-                    HttpStatus.FORBIDDEN,
-                    "INVALID_STEP_FOR_EDIT",
-                    "This action can be performed only when the application current step is in REVIEW."
             );
         }
     }

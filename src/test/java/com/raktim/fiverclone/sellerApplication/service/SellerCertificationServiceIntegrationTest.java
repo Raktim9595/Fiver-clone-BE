@@ -6,7 +6,6 @@ import com.raktim.fiverclone.seeder.SellerApplicationTestDataSeeder;
 import com.raktim.fiverclone.seeder.UserTestDataSeeder;
 import com.raktim.fiverclone.sellerApplication.dto.SellerCertificationRequestDto;
 import com.raktim.fiverclone.sellerApplication.dto.SellerCertificationResponseDto;
-import com.raktim.fiverclone.sellerApplication.enums.SellerOnboardingSteps;
 import com.raktim.fiverclone.sellerApplication.model.SellerApplicationEntity;
 import com.raktim.fiverclone.sellerApplication.model.SellerCertificationEntity;
 import com.raktim.fiverclone.user.model.UserEntity;
@@ -79,7 +78,6 @@ public class SellerCertificationServiceIntegrationTest {
                 .issuingOrganization("High as dope")
                 .build();
 
-        application.setCurrentStep(SellerOnboardingSteps.REVIEW);
 
         SellerCertificationResponseDto updateResult = service
                 .update(createResult.id(), application.getId(), updateDto);
@@ -101,7 +99,6 @@ public class SellerCertificationServiceIntegrationTest {
         SellerCertificationResponseDto createResult = service.create(application.getId(), dto);
         SellerApplicationEntity newApplication = sellerApplicationTestDataSeeder.addSellerApplication(user);
 
-        newApplication.setCurrentStep(SellerOnboardingSteps.REVIEW);
         SellerCertificationRequestDto updateDto = SellerApplicationTestData
                 .validSellerCertificationRequestDto()
                 .certificationName("Just a random thing")
@@ -124,7 +121,6 @@ public class SellerCertificationServiceIntegrationTest {
             """)
     public void shouldDelete() {
         SellerCertificationResponseDto createResult = service.create(application.getId(), dto);
-        application.setCurrentStep(SellerOnboardingSteps.REVIEW);
 
         String result = service.delete(createResult.id(), application.getId());
         assertThat(result).isNotNull();

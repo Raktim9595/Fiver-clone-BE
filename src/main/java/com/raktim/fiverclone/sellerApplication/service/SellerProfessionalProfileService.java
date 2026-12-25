@@ -3,10 +3,10 @@ package com.raktim.fiverclone.sellerApplication.service;
 import com.raktim.fiverclone.common.utils.EntityReferenceResolver;
 import com.raktim.fiverclone.sellerApplication.dto.SellerProfessionalProfileRequestDto;
 import com.raktim.fiverclone.sellerApplication.dto.SellerProfessionalProfileResponseDto;
-import com.raktim.fiverclone.sellerApplication.enums.SellerOnboardingSteps;
 import com.raktim.fiverclone.sellerApplication.model.OccupationEntity;
 import com.raktim.fiverclone.sellerApplication.model.SellerApplicationEntity;
 import com.raktim.fiverclone.sellerApplication.model.SellerProfessionalProfileEntity;
+import com.raktim.fiverclone.sellerApplication.repo.SellerPersonalProfileRepo;
 import com.raktim.fiverclone.sellerApplication.repo.SellerProfessionalProfileRepo;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -20,6 +20,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class SellerProfessionalProfileService {
     private final SellerProfessionalProfileRepo repo;
+    private final SellerPersonalProfileRepo personalProfileRepo;
     private final SellerApplicationMapper mapper;
     private final EntityReferenceResolver entityReferenceResolver;
 
@@ -37,15 +38,14 @@ public class SellerProfessionalProfileService {
                 applicationId
         );
 
-        application.ensureEditableForProfessionalProfile();
+        application.ensureEditable();
 
         OccupationEntity occupation = getOccupation(dto.occupationId());
 
         SellerProfessionalProfileEntity sellerProfessionalProfileEntity =
                 mapper.toSellerProfessionalProfileEntity(dto, application, occupation);
 
-        application.setCompletionPercentage(100);
-        application.setCurrentStep(SellerOnboardingSteps.REVIEW);
+        application.trackProgress(personalProfileRepo.existsByApplicationId(applicationId), true);
 
         repo.save(sellerProfessionalProfileEntity);
         log.info("Created personal profile for application {}", applicationId);
@@ -66,7 +66,7 @@ public class SellerProfessionalProfileService {
                 entityReferenceResolver.getRequired(SellerProfessionalProfileEntity.class, id);
 
         // validation for the entities can be editable
-        foundApplication.ensureEditableDuringReview();
+        foundApplication.ensureEditable();
         foundPersonalProfileEntity.ensureBelongsTo(applicationId);
         // validation steps end here
 

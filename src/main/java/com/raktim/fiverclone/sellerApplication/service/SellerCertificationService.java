@@ -32,6 +32,7 @@ public class SellerCertificationService {
         log.info("Creating Seller Certification {} with applicationId {}", dto, applicationId);
 
         SellerApplicationEntity application = getApplication(applicationId);
+        application.ensureEditable();
 
         SellerCertificationEntity newEntity =
                 mapper.toSellerCertificationEntity(dto, application);
@@ -79,7 +80,7 @@ public class SellerCertificationService {
                 entityReferenceResolver.getRequired(SellerCertificationEntity.class, certificationId);
 
         // validations
-        application.ensureEditableDuringReview();
+        application.ensureEditable();
         foundSellerCertificationEntity.ensureBelongsTo(applicationId);
 
         return new ValidationResult(application, foundSellerCertificationEntity);

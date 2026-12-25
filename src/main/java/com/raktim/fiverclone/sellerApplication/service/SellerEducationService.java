@@ -36,6 +36,7 @@ public class SellerEducationService {
         log.info("Creating SellerEducationEntity {} of applicationId={}", dto, applicationId);
 
         SellerApplicationEntity sellerApplicationEntity = getApplication(applicationId);
+        sellerApplicationEntity.ensureEditable();
 
         SellerEducationEntity newSellerEducationEntity =
                 mapper.toSellerEducationEntity(dto, sellerApplicationEntity);
@@ -80,7 +81,7 @@ public class SellerEducationService {
         SellerEducationEntity sellerEducation = entityResolver
                 .getRequired(SellerEducationEntity.class, sellerEducationId);
 
-        application.ensureEditableDuringReview();
+        application.ensureEditable();
         sellerEducation.ensureBelongsTo(applicationId);
 
         return new ValidationResult(sellerEducation, application);

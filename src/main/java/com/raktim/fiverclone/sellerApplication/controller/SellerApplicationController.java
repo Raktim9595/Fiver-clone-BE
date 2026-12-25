@@ -193,6 +193,21 @@ public class SellerApplicationController {
         return ResponseEntity.ok(sellerPortfolioService.delete(portfolioId, id));
     }
 
+    @PatchMapping("/{id}/withdraw")
+    @ApplicationOwnerOnly
+    @Operation(
+            summary = "Withdraw the seller application"
+    )
+    public ResponseEntity<SellerApplicationWithdrawResponseDto> withdrawApplication(
+            @PathVariable UUID id,
+            @Valid @RequestBody(required = false) WithdrawRequestDto dto,
+            @AuthenticationPrincipal UserPrincipal user
+    ) {
+        String reason = dto == null ? null : dto.reason();
+        return ResponseEntity.ok(
+                sellerApplicationService.withdrawSellerApplication(id, user.getId(), reason));
+    }
+
     @PatchMapping("/{id}/submit")
     @ApplicationOwnerOnly
     @Operation(

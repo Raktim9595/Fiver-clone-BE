@@ -24,6 +24,14 @@ public interface SellerApplicationMapper {
             String reason
     );
 
+    @Mapping(target = "applicantId", source = "application.user.id")
+    @Mapping(target = "id", source = "application.id")
+    @Mapping(target = "reason", source = "reason")
+    SellerApplicationWithdrawResponseDto toSellerApplicationWithdrawResponseDto(
+            SellerApplicationEntity application,
+            String reason
+    );
+
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "application", source = "applicationEntity")
     @Mapping(target = "skill", source = "skill")

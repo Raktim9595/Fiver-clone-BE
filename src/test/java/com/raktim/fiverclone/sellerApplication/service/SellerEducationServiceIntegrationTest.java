@@ -6,7 +6,6 @@ import com.raktim.fiverclone.seeder.SellerApplicationTestDataSeeder;
 import com.raktim.fiverclone.seeder.UserTestDataSeeder;
 import com.raktim.fiverclone.sellerApplication.dto.SellerEducationRequestDto;
 import com.raktim.fiverclone.sellerApplication.dto.SellerEducationResponseDto;
-import com.raktim.fiverclone.sellerApplication.enums.SellerOnboardingSteps;
 import com.raktim.fiverclone.sellerApplication.model.SellerApplicationEntity;
 import com.raktim.fiverclone.sellerApplication.model.SellerEducationEntity;
 import com.raktim.fiverclone.user.model.UserEntity;
@@ -83,7 +82,6 @@ public class SellerEducationServiceIntegrationTest {
                         .country("Antartica")
                         .build();
 
-        application.setCurrentStep(SellerOnboardingSteps.REVIEW);
         SellerEducationResponseDto updateResult = service.update(
                 createResult.id(), application.getId(), updateDto
         );
@@ -115,7 +113,6 @@ public class SellerEducationServiceIntegrationTest {
                         .country("Antartica")
                         .build();
 
-        newApplication.setCurrentStep(SellerOnboardingSteps.REVIEW);
 
         ExceptionTestUtil.assertBusinessException(
                 HttpStatus.FORBIDDEN,
@@ -134,7 +131,6 @@ public class SellerEducationServiceIntegrationTest {
         SellerEducationResponseDto createResult =
                 service.create(application.getId(), dto);
 
-        application.setCurrentStep(SellerOnboardingSteps.REVIEW);
         String result = service.delete(createResult.id(), application.getId());
 
         assertThat(result).isNotNull();
