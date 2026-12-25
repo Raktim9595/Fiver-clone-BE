@@ -45,6 +45,17 @@ public class SellerApplicationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 
+    @GetMapping("/current")
+    @Operation(
+            summary = "Fetch the caller's application that is still in progress"
+    )
+    public ResponseEntity<SellerApplicationResponseDto> getCurrentApplication(
+            @AuthenticationPrincipal UserPrincipal user
+    ) {
+        // only ever the caller's own, so no ownership check is needed
+        return ResponseEntity.ok(sellerApplicationService.findCurrentSellerApplication(user.getId()));
+    }
+
     @GetMapping("/{id}")
     @ApplicationOwnerOrAdmin
     @Operation(

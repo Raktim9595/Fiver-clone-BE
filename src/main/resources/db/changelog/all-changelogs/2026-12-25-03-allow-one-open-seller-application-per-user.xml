@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="allow-one-open-seller-application-per-user" author="Raktim">
+        <!-- the service checks this too, but two simultaneous requests can both pass that check.
+             Liquibase has no tag for a partial index, hence the SQL. -->
+        <sql>
+            CREATE UNIQUE INDEX uq_one_open_application_per_user
+                ON seller_applications (user_id)
+                WHERE status &lt;&gt; 'WITHDRAWN'
+        </sql>
+        <rollback>
+            <sql>DROP INDEX uq_one_open_application_per_user</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

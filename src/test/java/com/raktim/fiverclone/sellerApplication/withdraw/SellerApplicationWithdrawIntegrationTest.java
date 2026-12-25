@@ -210,8 +210,7 @@ public class SellerApplicationWithdrawIntegrationTest {
     @DisplayName("An earlier rejected application still blocks a new one")
     void rejectedStillBlocks() throws Exception {
         addApplication(SellerApplicationStatus.REJECTED);
-        UUID id = addApplication(SellerApplicationStatus.DRAFT);
-        withdraw(applicant, id, null).andExpect(status().isOk());
+        addApplication(SellerApplicationStatus.WITHDRAWN);
 
         perform(applicant, post("/api/seller-application")).andExpect(status().isForbidden());
     }

@@ -1,6 +1,7 @@
 package com.raktim.fiverclone.sellerApplication.service;
 
 import com.raktim.fiverclone.common.IntegrationTestConfig;
+import com.raktim.fiverclone.common.utils.JWTUtil;
 import com.raktim.fiverclone.mocks.UserTestDataFactory;
 import com.raktim.fiverclone.seeder.SellerApplicationTestDataSeeder;
 import com.raktim.fiverclone.seeder.UserTestDataSeeder;
@@ -9,7 +10,9 @@ import com.raktim.fiverclone.sellerApplication.model.SellerApplicationEntity;
 import com.raktim.fiverclone.sellerApplication.repo.SellerApplicationRepo;
 import com.raktim.fiverclone.sellerApplication.service.sellerApplication.SellerApplicationService;
 import com.raktim.fiverclone.sellerApplication.service.sellerApplication.SellerApplicationServiceImpl;
+import com.raktim.fiverclone.user.UserRepo;
 import com.raktim.fiverclone.user.model.UserEntity;
+import com.raktim.fiverclone.user.model.UserPrincipal;
 import com.raktim.fiverclone.user.service.UserService;
 import com.raktim.fiverclone.utils.ExceptionTestUtil;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,9 +26,16 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
@@ -34,11 +44,16 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @ActiveProfiles("test")
 @Transactional
 @Import(IntegrationTestConfig.class)
+@AutoConfigureMockMvc
 public class SellerApplicationServiceIntegrationTest {
     @Autowired
     private SellerApplicationService sellerApplicationService;
@@ -48,6 +63,11 @@ public class SellerApplicationServiceIntegrationTest {
 
     @Autowired
     private UserTestDataSeeder userTestDataSeeder;
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private JWTUtil jwtUtil;
+    @Autowired private UserRepo userRepo;
+    @MockitoSpyBean private SellerApplicationRepo applicationRepo;
 
     private UserEntity user;
     private SellerApplicationEntity application;
@@ -116,9 +136,10 @@ public class SellerApplicationServiceIntegrationTest {
         rejectedApplication.setStatus(SellerApplicationStatus.REJECTED);
 
         // the user's second application was withdrawn
-        SellerApplicationEntity withdrawnApplication =
-                sellerApplicationTestDataSeeder.addSellerApplication(user);
-        withdrawnApplication.setStatus(SellerApplicationStatus.WITHDRAWN);
+        sellerApplicationTestDataSeeder.addSellerApplication(
+                user,
+                SellerApplicationEntity.builder().status(SellerApplicationStatus.WITHDRAWN)
+        );
 
         // the rejected one must still stop the user from starting a third
         assertStartIsRejected();
@@ -193,5 +214,106 @@ public class SellerApplicationServiceIntegrationTest {
               "The provided application belongs to different user so can't make any changes.",
               () -> sellerApplicationService.completeSellerApplication(application.getId(), userId)
         );
+    }
+
+    // ---------- one open application per user (enforced by the database) ----------
+
+    @ParameterizedTest
+    @EnumSource(value = SellerApplicationStatus.class, names = "WITHDRAWN", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("The database refuses a second application while one is not withdrawn")
+    public void secondOpenApplicationIsRefused(SellerApplicationStatus existing) {
+        application.setStatus(existing);
+
+        assertThrows(DataIntegrityViolationException.class, () -> flushNewApplication());
+    }
+
+    @Test
+    @DisplayName("Any number of withdrawn applications may sit beside one open application")
+    public void withdrawnApplicationsDoNotCount() {
+        application.setStatus(SellerApplicationStatus.WITHDRAWN);
+        applicationRepo.saveAndFlush(SellerApplicationEntity.builder()
+                .user(user)
+                .status(SellerApplicationStatus.WITHDRAWN)
+                .build());
+
+        assertDoesNotThrow(() -> flushNewApplication());
+    }
+
+    @Test
+    // committed for real: inside a test transaction the second insert is never sent to the database
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("Two create requests that both pass the service check: the second gets 409")
+    public void simultaneousCreateGets409() throws Exception {
+        try {
+            // what the slower request saw before the faster one committed
+            doReturn(false).when(applicationRepo).existsByUserIdAndStatusNot(any(), any());
+
+            perform(user, post("/api/seller-application"))
+                    .andExpect(status().isConflict());
+        } finally {
+            applicationRepo.deleteById(application.getId());
+            userRepo.deleteById(user.getId());
+        }
+    }
+
+    // ---------- GET /api/seller-application/current ----------
+
+    @ParameterizedTest
+    @EnumSource(value = SellerApplicationStatus.class,
+            names = {"DRAFT", "SUBMITTED", "UNDER_REVIEW", "CHANGES_REQUIRED"})
+    @DisplayName("Returns the caller's open application as a DTO")
+    public void currentReturnsOpenApplication(SellerApplicationStatus openStatus) throws Exception {
+        application.setStatus(openStatus);
+
+        perform(user, get("/api/seller-application/current"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(application.getId().toString()))
+                .andExpect(jsonPath("$.data.status").value(openStatus.name()))
+                .andExpect(jsonPath("$.data.currentStep").value("PERSONAL_PROFILE"))
+                .andExpect(jsonPath("$.data.completionPercentage").value(0))
+                .andExpect(jsonPath("$.data.user").doesNotExist())
+                .andExpect(jsonPath("$..password").doesNotExist());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = SellerApplicationStatus.class, names = {"APPROVED", "REJECTED", "WITHDRAWN"})
+    @DisplayName("A closed application is not the current one")
+    public void currentIgnoresClosedApplication(SellerApplicationStatus closedStatus) throws Exception {
+        application.setStatus(closedStatus);
+
+        perform(user, get("/api/seller-application/current"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("APPLICATION_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("Another user's application is never returned")
+    public void currentNeverReturnsAnotherUsersApplication() throws Exception {
+        UserEntity other = userTestDataSeeder.addUser(
+                UserTestDataFactory.validUserEntity()
+                        .username("current-other")
+                        .email("current-other@example.com")
+        );
+
+        perform(other, get("/api/seller-application/current"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("Fetching the current application without a token gets 401")
+    public void currentWithoutTokenIsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/seller-application/current"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private void flushNewApplication() {
+        applicationRepo.saveAndFlush(SellerApplicationEntity.builder()
+                .user(user)
+                .build());
+    }
+
+    private ResultActions perform(UserEntity caller, MockHttpServletRequestBuilder request) throws Exception {
+        return mockMvc.perform(request.header(
+                "Authorization", "Bearer " + jwtUtil.generateToken(new UserPrincipal(caller))));
     }
 }
