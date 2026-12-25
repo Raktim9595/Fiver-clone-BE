@@ -37,3 +37,7 @@ logs/
 
 ### Application secrets ###
 application-local.properties
+
+##claude docs
+docs/handoff.md
+*.md
