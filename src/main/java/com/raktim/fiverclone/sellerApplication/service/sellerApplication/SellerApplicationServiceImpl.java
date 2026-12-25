@@ -1,6 +1,7 @@
 package com.raktim.fiverclone.sellerApplication.service.sellerApplication;
 
 import com.raktim.fiverclone.common.exceptions.BusinessException;
+import com.raktim.fiverclone.sellerApplication.dto.SellerApplicationResponseDto;
 import com.raktim.fiverclone.sellerApplication.dto.SellerApplicationWithdrawResponseDto;
 import com.raktim.fiverclone.sellerApplication.enums.SellerApplicationStatus;
 import com.raktim.fiverclone.sellerApplication.model.SellerApplicationEntity;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -27,6 +29,14 @@ public class SellerApplicationServiceImpl implements SellerApplicationService {
     private final UserService userService;
     private final SellerApplicationStatusHistoryRepo historyRepo;
     private final SellerApplicationMapper mapper;
+
+    // still in progress: not yet approved, rejected or withdrawn
+    private static final Set<SellerApplicationStatus> OPEN_STATUSES = Set.of(
+            SellerApplicationStatus.DRAFT,
+            SellerApplicationStatus.SUBMITTED,
+            SellerApplicationStatus.UNDER_REVIEW,
+            SellerApplicationStatus.CHANGES_REQUIRED
+    );
 
     private final static Logger log = LoggerFactory.getLogger(SellerApplicationServiceImpl.class);
 
@@ -59,6 +69,18 @@ public class SellerApplicationServiceImpl implements SellerApplicationService {
                                 "Application with id " + id + " was not found."
                         )
                 );
+    }
+
+    @Override
+    public SellerApplicationResponseDto findCurrentSellerApplication(UUID userId) {
+        log.info("Fetching the current application of user {}", userId);
+        return repo.findByUserIdAndStatusIn(userId, OPEN_STATUSES)
+                .map(mapper::toSellerApplicationResponseDto)
+                .orElseThrow(() -> new BusinessException(
+                        HttpStatus.NOT_FOUND,
+                        "APPLICATION_NOT_FOUND",
+                        "There is no application in progress."
+                ));
     }
 
     @Override
